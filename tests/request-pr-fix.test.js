@@ -16,6 +16,7 @@ function runRequest(options = {}) {
   const summaryPath = path.join(directory, "summary");
   const callsPath = path.join(directory, "calls");
   const postedBodyPath = path.join(directory, "posted-body");
+  const pullCountPath = path.join(directory, "pull-count");
   fs.writeFileSync(
     mockGh,
     `#!/usr/bin/env node
@@ -24,7 +25,16 @@ const args = process.argv.slice(2);
 fs.appendFileSync(process.env.MOCK_CALLS, JSON.stringify(args) + "\\n");
 const route = args.find((arg) => arg.startsWith("repos/") || arg === "user");
 if (route?.endsWith("/pulls/42")) {
-  process.stdout.write(JSON.stringify({ state: process.env.MOCK_STATE, head_sha: process.env.MOCK_SHA, head_repo: process.env.MOCK_REPO }));
+  let pullCount = 0;
+  if (fs.existsSync(process.env.MOCK_PULL_COUNT)) {
+    pullCount = Number(fs.readFileSync(process.env.MOCK_PULL_COUNT, "utf8")) || 0;
+  }
+  pullCount += 1;
+  fs.writeFileSync(process.env.MOCK_PULL_COUNT, String(pullCount));
+  const headSha = pullCount > 1 && process.env.MOCK_SECOND_SHA
+    ? process.env.MOCK_SECOND_SHA
+    : process.env.MOCK_SHA;
+  process.stdout.write(JSON.stringify({ state: process.env.MOCK_STATE, head_sha: headSha, head_repo: process.env.MOCK_REPO }));
 } else if (route === "user") {
   process.stdout.write("test-user");
 } else if (route?.includes("/comments?")) {
@@ -56,9 +66,11 @@ if (route?.endsWith("/pulls/42")) {
         GITHUB_OUTPUT: outputPath,
         GITHUB_STEP_SUMMARY: summaryPath,
         MOCK_CALLS: callsPath,
+        MOCK_PULL_COUNT: pullCountPath,
         MOCK_POSTED_BODY: postedBodyPath,
         MOCK_STATE: options.state || "open",
         MOCK_SHA: options.sha || sha,
+        MOCK_SECOND_SHA: options.secondSha || "",
         MOCK_REPO: options.repo || "owner/repository",
         MOCK_EXISTING: options.existing || "",
       },
@@ -97,6 +109,13 @@ test("skips a stale, closed, or fork PR without posting", () => {
   }
 });
 
+test("skips posting if the PR head changes before comment creation", () => {
+  const result = runRequest({ secondSha: "fedcba1234567890abcdef1234567890abcdef12" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.output, "");
+  assert.equal(result.postedBody, null);
+});
+
 test("reuses an existing matching comment", () => {
   const existing = "https://github.com/owner/repository/pull/42#issuecomment-99";
   const result = runRequest({ existing });
@@ -112,5 +131,7 @@ test("composite action wires the PR-comment handoff safely", () => {
   assert.match(action, /pr_comment_url:/);
   assert.match(action, /inputs\.handoff_mode == 'pull_request_comment'/);
   assert.match(action, /scripts\/request-pr-fix\.sh/);
+  assert.match(action, /\.user\.login == env\.TOKEN_OWNER/);
+  assert.match(action, /\(\.body \/\/ ""\) == env\.ISSUE_BODY/);
   assert.doesNotMatch(action, /REVIEW_PAYLOAD="\$\(cat "\$\{PAYLOAD_FILE\}"\)"/);
 });
