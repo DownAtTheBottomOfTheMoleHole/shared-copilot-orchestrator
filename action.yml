@@ -186,16 +186,18 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        TOKEN_OWNER="$(gh api user --jq '.login')"
+        export TOKEN_OWNER
         # Read recent issues directly so an immediate retry sees an issue
         # even before GitHub's search index catches up.
         existing_issue="$(gh api "repos/${TARGET_REPOSITORY}/issues?state=all&per_page=100" \
-          --jq '.[] | select(.pull_request == null) | select((.body // "") | contains(env.ISSUE_MARKER)) | .html_url' \
+          --jq '.[] | select(.pull_request == null) | select(.user.login == env.TOKEN_OWNER) | select((.body // "") == env.ISSUE_BODY) | .html_url' \
           | sed -n '1p')"
         if [[ -z "${existing_issue}" ]]; then
           fingerprint="${ISSUE_MARKER##* }"
           existing_issue="$(gh api -X GET search/issues \
             -f q="${fingerprint} repo:${TARGET_REPOSITORY} in:body" -f per_page=100 \
-            --jq '.items[] | select(.pull_request == null) | select((.body // "") | contains(env.ISSUE_MARKER)) | .html_url' \
+            --jq '.items[] | select(.pull_request == null) | select(.user.login == env.TOKEN_OWNER) | select((.body // "") == env.ISSUE_BODY) | .html_url' \
             | sed -n '1p')"
         fi
         if [[ -n "${existing_issue}" ]]; then
