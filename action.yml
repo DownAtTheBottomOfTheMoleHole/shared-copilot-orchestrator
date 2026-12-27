@@ -32,7 +32,7 @@ inputs:
     description: User token from the caller's protected environment; an empty value safely skips the handoff
     required: false
     default: ''
-  
+
 
 outputs:
   issue_url:
