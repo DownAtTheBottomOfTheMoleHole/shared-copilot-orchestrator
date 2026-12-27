@@ -1,6 +1,6 @@
 # Privacy Notice
 
-_Last updated: 29 September 2026_
+Last updated: 29 September 2026
 
 This Privacy Notice explains how **shared-copilot-orchestrator** ("Action"),
 provided by **Down At The Bottom Of The Mole Hole** ("Developer"), processes
