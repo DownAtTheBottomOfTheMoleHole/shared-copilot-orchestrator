@@ -1,6 +1,6 @@
 # End User Licence Agreement
 
-_Last updated: 29 September 2026_
+Last updated: 29 September 2026
 
 This End User Licence Agreement ("Agreement") governs your use of the
 **shared-copilot-orchestrator** GitHub Action ("Action"), provided by
