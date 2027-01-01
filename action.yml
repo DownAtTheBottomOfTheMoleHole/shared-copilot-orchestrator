@@ -1,6 +1,6 @@
 name: Copilot review handoff
 author: Down At The Bottom Of The Mole Hole
-description: Turn validated Copilot review comments into an issue or a fix request on the reviewed pull request.
+description: Turn validated Copilot review comments into an issue.
 
 branding:
   icon: git-pull-request
@@ -25,7 +25,7 @@ inputs:
     required: false
     default: 'true'
   handoff_mode:
-    description: issue (default) or pull_request_comment to request fixes on the reviewed PR branch
+    description: issue (default); pull_request_comment is unavailable because it cannot enforce the reviewed SHA
     required: false
     default: 'issue'
   target_repo_token:
@@ -39,7 +39,7 @@ outputs:
     description: URL of the created or reused issue
     value: ${{ steps.create.outputs.issue_url }}
   pr_comment_url:
-    description: URL of the created or reused PR comment; empty in issue mode
+    description: Empty; PR-comment handoffs are disabled
     value: ${{ steps.comment.outputs.pr_comment_url }}
   actionable_count:
     description: Number of actionable findings parsed
@@ -206,7 +206,7 @@ runs:
           exit 0
         fi
         body_file="$(mktemp)"
-        printf '%s\n' "${ISSUE_BODY}" > "${body_file}"
+        printf '%s' "${ISSUE_BODY}" > "${body_file}"
         issue_url="$(gh issue create \
           --repo "${TARGET_REPOSITORY}" \
           --title "${ISSUE_TITLE}" \
