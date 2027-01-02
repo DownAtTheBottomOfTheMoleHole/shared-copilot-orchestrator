@@ -7,10 +7,8 @@ unprivileged collector and a separate, trusted `workflow_run` workflow instead.
 The trusted workflow must validate the artifact against GitHub's API; the
 artifact itself is untrusted data.
 
-The example below requests changes **on the reviewed pull request branch** by
-posting a PR comment through the SHA-pinned composite action. The action's
-default `issue` mode remains available for tasks intentionally started from the
-repository default branch.
+The example below creates an issue through the SHA-pinned composite action for
+tasks started from the repository default branch.
 
 1. Add `.github/workflows/collect-copilot-review.yml` to the caller repository:
 
@@ -137,7 +135,7 @@ repository default branch.
              target_pr_number: ${{ needs.validate.outputs.pr_number }}
              target_sha: ${{ needs.validate.outputs.review_sha }}
              review_payload: ${{ needs.validate.outputs.review_payload }}
-             handoff_mode: pull_request_comment
+             handoff_mode: issue
              assign_copilot: 'true'
              target_repo_token: ${{ secrets.COPILOT_ORCHESTRATOR_ENV_TOKEN }}
    ```
@@ -150,12 +148,10 @@ write access and Copilot cloud agent access. Do not keep a repository or
 organisation copy of this token.
 
 Only the trusted `handoff` job receives the environment token. The composite
-action uses it for reading review comments and posting the request. A
-fine-grained token needs **pull requests: write** or **issues: write** to post a
-PR comment. A PR comment with `@copilot` asks the agent to work on the existing
-PR; the action does not prove that a cloud-agent session started. Check the
-comment and agent session in an integration test before enabling automatic
-handoffs.
+action uses it for reading review comments and creating an issue. PR-comment
+handoffs fail closed because a branch-scoped comment cannot enforce the
+reviewed SHA when consumed. Issue handoffs identify the reviewed commit but do
+not enforce which commit an agent works on.
 
 The validation binds the artifact to the collector run's PR branch and SHA, and
 intentionally skips stale reviews when the PR head has advanced. If GitHub does

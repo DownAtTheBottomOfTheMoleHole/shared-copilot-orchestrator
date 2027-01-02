@@ -8,7 +8,7 @@
 [![Copilot Compatible](https://img.shields.io/badge/Copilot-Compatible-8A2BE2.svg)](https://github.com/features/copilot)
 [![Security](https://img.shields.io/badge/Security-Policy-green.svg)](./.github/SECURITY.md)
 
-SHA-pinned GitHub composite action for converting Copilot code review findings into actionable issues or requesting fixes directly on the reviewed pull request branch.
+SHA-pinned GitHub composite action for converting Copilot code review findings into actionable issues.
 
 ## Architecture
 
@@ -18,11 +18,8 @@ flowchart TD
     B --> C[Trusted workflow_run dispatcher]
     C --> D[Validate review using GitHub API]
     D --> E[Shared composite action in protected job]
-    E --> F{Handoff mode}
-    F --> G[Issue in caller repo]
+    E --> G[Issue in caller repo]
     G --> H[Copilot cloud agent opens a fix PR]
-    F --> I[Validated comment on reviewed PR]
-    I --> J[Copilot request on existing PR branch]
 ```
 
 ## What this action does
@@ -35,9 +32,8 @@ flowchart TD
   omitted findings, and includes every actionable finding in the deduplication
   fingerprint. Large collected reviews are parsed from a file rather than an
   environment variable.
-- In opt-in `pull_request_comment` mode, validates that the pull request is
-  still open, same-repository, and at the reviewed SHA immediately before
-  posting an `@copilot` fix request on that branch.
+- Fails closed for `pull_request_comment` mode because branch-scoped posting
+  cannot enforce the reviewed SHA when the request is consumed.
 - Creates a GitHub Issue in the caller repository only when actionable findings
   exist. An identical set of findings on the same PR commit reuses an existing
   issue on a best-effort basis: the action reads the newest 100 issues directly
@@ -98,7 +94,7 @@ handoff:
         target_pr_number: ${{ needs.verify.outputs.pr_number }}
         target_sha: ${{ needs.verify.outputs.review_commit_id }}
         review_payload: ${{ needs.verify.outputs.review_payload }}
-        handoff_mode: pull_request_comment
+        handoff_mode: issue
         assign_copilot: 'true'
         target_repo_token: ${{ secrets.COPILOT_ORCHESTRATOR_ENV_TOKEN }}
 ```
@@ -118,11 +114,11 @@ The legacy `.github/workflows/copilot-orchestrator.yml` reusable workflow is dis
 | `target_sha` | input, required | Commit SHA the findings relate to. |
 | `review_payload` | input, optional | JSON review payload: a review object (only its inline comments are used as findings), a findings array, or `{ "findings": [...] }`. |
 | `assign_copilot` | input, optional | Assign the issue to Copilot in issue mode; must be `true` in PR-comment mode. Defaults to `true`. |
-| `handoff_mode` | input, optional | `issue` (default) or `pull_request_comment`. |
+| `handoff_mode` | input, optional | `issue` (default). `pull_request_comment` fails closed because it cannot enforce the reviewed SHA. |
 | `target_repo_token` | input, optional | PAT from the caller job’s protected environment; absent token skips cleanly. |
 | `COPILOT_ORCHESTRATOR_ENV_TOKEN` | caller environment secret | Pass as `target_repo_token` from the protected caller job. |
 | `issue_url` | output | URL of the created or reused issue; empty in PR-comment mode or when no actionable findings were parsed. |
-| `pr_comment_url` | output | URL of the created or reused PR comment; empty in issue mode or when no comment was posted. |
+| `pr_comment_url` | output | Empty; PR-comment handoffs are disabled. |
 | `actionable_count` | output | Number of actionable findings parsed. |
 | `copilot_assigned` | output | `'true'` when Copilot is assigned to the created or reused issue. |
 
@@ -136,14 +132,14 @@ Copilot cloud agent starts work when an issue is assigned to it; mentioning `@co
 - The trusted dispatcher rejects fork and Dependabot PRs before invoking the action. The action refuses calls outside `workflow_run` on the caller repository's
 default branch or calls targeting another repository. If the environment token is absent, it succeeds with a skipped summary and creates no issue.
 
-If assignment fails, the issue is still created, the run reports a warning and `copilot_assigned` is `'false'`. If you only need issues, set `assign_copilot: false`; the token then needs **issues: write**, **pull requests: read** and **metadata: read**. PR-comment mode requires a user token able to post pull-request comments (**pull requests: write** or **issues: write**) and should be integration-tested before automated requests are enabled.
+If assignment fails, the issue is still created, the run reports a warning and `copilot_assigned` is `'false'`. If you only need issues, set `assign_copilot: false`; the token then needs **issues: write**, **pull requests: read** and **metadata: read**.
 
 ## Security posture
 
 - The trusted caller job uses a read-only `GITHUB_TOKEN` to validate the review. The action uses the protected environment token to read review comments and create issues.
 - Issues can only be created in the caller repository, even if the supplied token can reach other repositories.
 - Untrusted review text is sanitised before issue/comment rendering, and outputs use random heredoc delimiters so findings cannot inject workflow outputs. Escaping does not make natural-language instructions trustworthy; agent changes still require human review and required checks.
-- PR-comment handoffs repeat the open/same-repository/head-SHA validation immediately before posting.
+- PR-comment handoffs fail closed: posting a branch-scoped comment cannot enforce the reviewed SHA when the request is consumed. Issue handoffs identify the reviewed commit but do not enforce which commit an agent works on.
 - All actions are pinned to full commit SHAs.
 - Security disclosures are handled privately per [SECURITY.md](./.github/SECURITY.md).
 
