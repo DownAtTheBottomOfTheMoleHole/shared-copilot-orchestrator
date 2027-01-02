@@ -37,7 +37,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.candidate.outputs.publish == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -47,14 +47,14 @@ jobs:
 
       - name: Install pinned GitVersion
         if: steps.candidate.outputs.publish == 'true'
-        uses: gittools/actions/gitversion/setup@7417b1089e2c7de93510f1901d656ddf60bb024f # v4.7.0
+        uses: gittools/actions/gitversion/setup@220647997b450f3e9364b6cf6a357197f17d924b # v4.7.2
         with:
           versionSpec: '6.8.2'
 
       - name: Calculate version with GitVersion
         if: steps.candidate.outputs.publish == 'true'
         id: gitversion
-        uses: GitTools/actions/gitversion/execute@7417b1089e2c7de93510f1901d656ddf60bb024f # v4.7.0
+        uses: GitTools/actions/gitversion/execute@220647997b450f3e9364b6cf6a357197f17d924b # v4.7.2
         with:
           configFilePath: GitVersion.yml
 
